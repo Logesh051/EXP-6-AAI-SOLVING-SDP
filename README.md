@@ -1,5 +1,5 @@
 # Exp - 6(AAI) - Solving a Stochastic Grid-World Markov Decision Process Using Value Iteration and Policy Iteration
-## By Dr. N SARAVANAN, TSML006,ASSISTANT PROFESSOR,AIML,SEC
+
 ## Date: 24-08-2026
 ```
 NAME: Logesh.N.A
