@@ -31,70 +31,73 @@ pip install numpy
 ## Program
 
 ```python
-import numpy as np
-
-rows, cols = 3, 4
+R, C = 3, 4
 wall = (1, 1)
-terminals = {(0, 3): 1, (1, 3): -1}
-actions = [(0, 1), (0, -1), (1, 0), (-1, 0)]
-gamma = 0.9
-reward = -0.04
-states = [(r, c) for r in range(rows) for c in range(cols)
+terminal = {(0, 3): 1, (1, 3): -1}
+actions = ['U', 'D', 'L', 'R']
+
+moves = {'U': (-1, 0), 'D': (1, 0),
+         'L': (0, -1), 'R': (0, 1)}
+
+side = {'U': ['L', 'R'], 'D': ['R', 'L'],
+        'L': ['D', 'U'], 'R': ['U', 'D']}
+
+states = [(r, c) for r in range(R) for c in range(C)
           if (r, c) != wall]
 
 def move(s, a):
-    r, c = s[0] + a[0], s[1] + a[1]
-    return (r, c) if (r, c) in states else s
+    d = moves[a]
+    n = (s[0] + d[0], s[1] + d[1])
+    return n if n in states else s
 
-def next_value(s, a, u):
-    left = actions[(actions.index(a) + 1) % 4]
-    right = actions[(actions.index(a) - 1) % 4]
+def calculate(s, a, u):
+    x, y = side[a]
     return (0.8 * u[move(s, a)] +
-            0.1 * u[move(s, left)] +
-            0.1 * u[move(s, right)])
+            0.1 * u[move(s, x)] +
+            0.1 * u[move(s, y)])
 
 def value_iteration():
     u = {s: 0 for s in states}
-    for s, v in terminals.items():
-        u[s] = v
+    u.update(terminal)
 
     for _ in range(1000):
         old = u.copy()
         for s in states:
-            if s not in terminals:
-                u[s] = reward + gamma * max(
-                    next_value(s, a, old) for a in actions)
+            if s not in terminal:
+                u[s] = -0.04 + 0.9 * max(
+                    calculate(s, a, old) for a in actions
+                )
         if max(abs(u[s] - old[s]) for s in states) < 0.001:
             break
     return u
 
 def policy_iteration():
     u = {s: 0 for s in states}
-    for s, v in terminals.items():
-        u[s] = v
-
-    policy = {s: actions[0] for s in states if s not in terminals}
+    u.update(terminal)
+    policy = {s: 'U' for s in states if s not in terminal}
 
     for _ in range(100):
-        for _ in range(100):
+        for _ in range(1000):
             old = u.copy()
-            for s, a in policy.items():
-                u[s] = reward + gamma * next_value(s, a, old)
+            for s in policy:
+                u[s] = -0.04 + 0.9 * calculate(s, policy[s], old)
+            if max(abs(u[s] - old[s]) for s in states) < 0.001:
+                break
 
         stable = True
         for s in policy:
-            best = max(actions, key=lambda a: next_value(s, a, u))
+            best = max(actions, key=lambda a: calculate(s, a, u))
             if best != policy[s]:
                 policy[s] = best
                 stable = False
+
         if stable:
             break
+
     return u, policy
 
 print("Value Iteration:", value_iteration())
-u, policy = policy_iteration()
-print("Policy Iteration:", u)
-print("Optimal Policy:", policy)
+print("Policy Iteration:", policy_iteration())
 ```
 
 ## output
