@@ -33,267 +33,68 @@ pip install numpy
 ```python
 import numpy as np
 
-# 1. Create Grid-World
-rows = 3
-cols = 4
+rows, cols = 3, 4
+wall = (1, 1)
+terminals = {(0, 3): 1, (1, 3): -1}
+actions = [(0, 1), (0, -1), (1, 0), (-1, 0)]
+gamma = 0.9
+reward = -0.04
+states = [(r, c) for r in range(rows) for c in range(cols)
+          if (r, c) != wall]
 
-# 2. Define rewards
-R = np.full((rows, cols), -0.04)
+def move(s, a):
+    r, c = s[0] + a[0], s[1] + a[1]
+    return (r, c) if (r, c) in states else s
 
-R[2, 3] = 1.0     # Goal
-R[1, 3] = -1.0    # Trap
+def next_value(s, a, u):
+    left = actions[(actions.index(a) + 1) % 4]
+    right = actions[(actions.index(a) - 1) % 4]
+    return (0.8 * u[move(s, a)] +
+            0.1 * u[move(s, left)] +
+            0.1 * u[move(s, right)])
 
-terminals = [(2, 3), (1, 3)]
-
-actions = ["UP", "DOWN", "LEFT", "RIGHT"]
-
-gamma = 1.0
-epsilon = 0.0001
-
-
-# 3. Define movement rules
-def get_next_state(r, c, action):
-
-    if action == "UP":
-        nr, nc = r + 1, c
-
-    elif action == "DOWN":
-        nr, nc = r - 1, c
-
-    elif action == "LEFT":
-        nr, nc = r, c - 1
-
-    else:
-        nr, nc = r, c + 1
-
-    # Check boundaries
-    if nr < 0 or nr >= rows or nc < 0 or nc >= cols:
-        return r, c
-
-    # Check blocked cell
-    if (nr, nc) == (1, 1):
-        return r, c
-
-    return nr, nc
-
-
-# 4. Define movement probabilities
-def get_action_distribution(action):
-
-    if action == "UP":
-        return "UP", "LEFT", "RIGHT"
-
-    elif action == "DOWN":
-        return "DOWN", "RIGHT", "LEFT"
-
-    elif action == "LEFT":
-        return "LEFT", "DOWN", "UP"
-
-    else:
-        return "RIGHT", "UP", "DOWN"
-
-
-# 5. Calculate expected utility
-def expected_utility(U, r, c, action):
-
-    intended, left, right = get_action_distribution(action)
-
-    r1, c1 = get_next_state(r, c, intended)
-    r2, c2 = get_next_state(r, c, left)
-    r3, c3 = get_next_state(r, c, right)
-
-    value = (
-        0.8 * U[r1, c1] +
-        0.1 * U[r2, c2] +
-        0.1 * U[r3, c3]
-    )
-
-    return value
-
-
-# 6. Extract optimal policy
-def extract_policy(U):
-
-    policy = {}
-
-    for r in range(rows):
-        for c in range(cols):
-
-            if (r, c) in terminals:
-
-                if (r, c) == (2, 3):
-                    policy[(r, c)] = "GOAL"
-                else:
-                    policy[(r, c)] = "TRAP"
-
-                continue
-
-            best_action = max(
-                actions,
-                key=lambda a: expected_utility(U, r, c, a)
-            )
-
-            policy[(r, c)] = best_action
-
-    return policy
-
-
-# 7. Value Iteration
 def value_iteration():
+    u = {s: 0 for s in states}
+    for s, v in terminals.items():
+        u[s] = v
 
-    U = np.zeros((rows, cols))
-
-    for r, c in terminals:
-        U[r, c] = R[r, c]
-
-    while True:
-
-        U_new = U.copy()
-        delta = 0
-
-        for r in range(rows):
-            for c in range(cols):
-
-                if (r, c) in terminals:
-                    continue
-
-                values = []
-
-                for action in actions:
-
-                    value = expected_utility(
-                        U, r, c, action
-                    )
-
-                    values.append(value)
-
-                U_new[r, c] = (
-                    R[r, c] + gamma * max(values)
-                )
-
-                delta = max(
-                    delta,
-                    abs(U_new[r, c] - U[r, c])
-                )
-
-        U = U_new
-
-        if delta < epsilon:
+    for _ in range(1000):
+        old = u.copy()
+        for s in states:
+            if s not in terminals:
+                u[s] = reward + gamma * max(
+                    next_value(s, a, old) for a in actions)
+        if max(abs(u[s] - old[s]) for s in states) < 0.001:
             break
+    return u
 
-    return U, extract_policy(U)
-
-
-# 8. Policy Iteration
 def policy_iteration():
+    u = {s: 0 for s in states}
+    for s, v in terminals.items():
+        u[s] = v
 
-    U = np.zeros((rows, cols))
+    policy = {s: actions[0] for s in states if s not in terminals}
 
-    for r, c in terminals:
-        U[r, c] = R[r, c]
+    for _ in range(100):
+        for _ in range(100):
+            old = u.copy()
+            for s, a in policy.items():
+                u[s] = reward + gamma * next_value(s, a, old)
 
-    # Initialize policy
-    policy = {}
-
-    for r in range(rows):
-        for c in range(cols):
-
-            if (r, c) == (2, 3):
-                policy[(r, c)] = "GOAL"
-
-            elif (r, c) == (1, 3):
-                policy[(r, c)] = "TRAP"
-
-            else:
-                policy[(r, c)] = "UP"
-
-    while True:
-
-        # Policy Evaluation
-        while True:
-
-            U_new = U.copy()
-            delta = 0
-
-            for r in range(rows):
-                for c in range(cols):
-
-                    if (r, c) in terminals:
-                        continue
-
-                    action = policy[(r, c)]
-
-                    U_new[r, c] = (
-                        R[r, c] +
-                        gamma * expected_utility(
-                            U, r, c, action
-                        )
-                    )
-
-                    delta = max(
-                        delta,
-                        abs(U_new[r, c] - U[r, c])
-                    )
-
-            U = U_new
-
-            if delta < epsilon:
-                break
-
-        # Policy Improvement
         stable = True
-
-        for r in range(rows):
-            for c in range(cols):
-
-                if (r, c) in terminals:
-                    continue
-
-                old_action = policy[(r, c)]
-
-                best_action = max(
-                    actions,
-                    key=lambda a: expected_utility(
-                        U, r, c, a
-                    )
-                )
-
-                policy[(r, c)] = best_action
-
-                if old_action != best_action:
-                    stable = False
-
+        for s in policy:
+            best = max(actions, key=lambda a: next_value(s, a, u))
+            if best != policy[s]:
+                policy[s] = best
+                stable = False
         if stable:
             break
+    return u, policy
 
-    return U, policy
-
-
-# 9. Select the algorithm
-
-# Use Value Iteration
-U, policy = value_iteration()
-
-# To use Policy Iteration instead,
-# comment the above line and uncomment:
-# U, policy = policy_iteration()
-
-
-# 10. Display results
-print("Final Utility Table:")
-
-print(np.round(np.flipud(U), 3))
-
-print("\nOptimal Policy:")
-
-policy_grid = np.empty((rows, cols), dtype=object)
-
-for r in range(rows):
-    for c in range(cols):
-
-        policy_grid[r, c] = policy[(r, c)]
-
-print(np.flipud(policy_grid))
+print("Value Iteration:", value_iteration())
+u, policy = policy_iteration()
+print("Policy Iteration:", u)
+print("Optimal Policy:", policy)
 ```
 
 ## output
