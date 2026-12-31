@@ -10,17 +10,13 @@ To solve a stochastic Grid-World Markov Decision Process using Value Iteration a
 
 ## Algorithm
 
-1. Import the NumPy library.
-2. Create a 3 × 4 Grid-World environment.
-3. Define the rewards, goal, trap and blocked cell.
-4. Define the available actions: UP, DOWN, LEFT and RIGHT.
-5. Define the movement probabilities.
-6. Create a function to calculate the next state.
-7. Calculate the expected utility of each action.
-8. Implement Value Iteration to calculate the optimal utility of each state.
-9. Implement Policy Iteration using policy evaluation and policy improvement.
-10. Extract the optimal policy.
-11. Display the utility table and policy.
+1. Create a 3 × 4 Grid-World.
+2. Set the rewards, goal, trap and blocked cell.
+3. Define the four possible actions and their movement probabilities.
+4. Calculate the possible next positions and their utilities.
+5. Use Value Iteration to find the best utility for each cell.
+6. Use Policy Iteration to find the best action for each cell.
+7. Display the utilities and final policy.
 
 ## Requirements
 
